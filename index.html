@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Fábrica 5.0</title>
+<meta name="claude:search" content="Jogo para telemóvel sobre a Indústria 5.0, pensado para acompanhar uma apresentação. O jogador escolhe um boneco operador e joga cinco mini-jogos de ação: guiar um cobot num labirinto em espelho, encontrar diferenças num gémeo digital, controlo de qualidade numa passadeira, apanhar energia verde e gerir fornecedores numa crise. Visual de fábrica com cores de segurança, estilo arcade.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#112426;--pn:#1b3a3d;--pn2:#24494d;--ink:#f6f2ea;--mut:#a9c2c0;--or:#ff6a2b;--pk:#ff5d8f;--cy:#3fd9ff;--ye:#ffc93c;--gr:#6fdc8c;--dk:#10282b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:32px 32px;color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none}
+h1,h2,h3{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ye);outline-offset:2px}
+input{font:inherit;font-size:16px;width:100%;background:var(--dk);color:var(--ink);border:2px solid var(--pn2);border-radius:14px;padding:12px 14px}
+.scr{display:none;min-height:100dvh;max-width:560px;margin:0 auto;padding:16px 18px 28px}
+.scr.on{display:flex;flex-direction:column}
+.btn{background:var(--or);color:#1a0e06;font-weight:800;border-radius:16px;padding:14px 22px;font-size:18px;box-shadow:0 5px 0 #b8431a;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b8431a}
+.ghost{color:var(--mut);text-decoration:underline;font-size:15px}
+.mut{color:var(--mut)}
+.haz{height:12px;background:repeating-linear-gradient(-45deg,var(--ye) 0 14px,#1a1a1a 14px 28px);border-radius:3px}
+.av{display:block;width:100%;height:100%}
+.bob{animation:bob 2.2s ease-in-out infinite}.bob2{animation:bob 2.2s ease-in-out -1.1s infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#s-code{justify-content:center;gap:14px}
+.hero{display:flex;justify-content:center;align-items:flex-end;gap:10px;height:min(38vh,280px);position:relative}
+.hero>div{height:100%;aspect-ratio:120/165}
+.hero::after{content:'';position:absolute;bottom:-6px;left:15%;right:15%;height:14px;border-radius:50%;background:#0006}
+.big{font-size:clamp(44px,13vw,64px);text-align:center}
+.big span{color:var(--or)}
+.lead{text-align:center;font-size:17px;margin:0 auto;max-width:30ch}
+#f-code{display:grid;gap:10px;margin-top:6px}
+#f-code label{font-weight:600;font-size:14px;color:var(--mut)}
+#i-code{font-family:Bungee,sans-serif;font-size:28px;text-align:center;letter-spacing:.3em;text-transform:uppercase;padding:14px}
+.hint{background:var(--pn);border-left:4px solid var(--ye);padding:10px 14px;border-radius:10px;margin:0}
+.ok-flash{border-color:var(--gr)!important;box-shadow:0 0 24px var(--gr)}
+.nocode .cf{display:none}
+</style>
+<section class="scr on" id="s-code">
+  <div class="haz"></div>
+  <div class="hero"><div id="h-cobot" class="bob"></div><div id="h-human" class="bob2"></div></div>
+  <h1 class="big">Fábrica <span>5.0</span></h1>
+  <p class="lead" id="lead">Pessoas e máquinas, lado a lado. Descobre o código para abrir os portões.</p>
+  <form id="f-code" autocomplete="off">
+    <label for="i-code" class="cf">Código de acesso</label>
+    <input id="i-code" class="cf" maxlength="12" autocapitalize="characters" spellcheck="false" placeholder="?????">
+    <button class="btn" id="b-open">Abrir portões</button>
+  </form>
+  <button class="ghost cf" id="b-hint" type="button">Preciso de uma pista</button>
+  <p class="hint" id="hint" hidden>É o nome de um robô feito para trabalhar <b>ao teu lado</b>, não no teu lugar. Tem 5 letras.</p>
+</section>
+
+<style>
+.gen{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.gc{background:var(--pn);border-radius:22px;padding:14px 10px 12px;display:grid;gap:8px;justify-items:center;border:4px solid transparent;transition:transform .12s,border-color .12s}
+.gc .gav{height:170px;aspect-ratio:120/165}
+.gc b{font-family:Bungee;font-weight:400;font-size:18px}
+.gc.sel{border-color:var(--or);background:var(--pn2);transform:translateY(-4px)}
+#s-av label{display:block;font-size:14px;color:var(--mut);margin-bottom:6px;font-weight:600}
+#b-go{margin-top:18px}
+</style>
+<section class="scr" id="s-av">
+  <h2 style="font-size:30px">Escolhe o teu operador</h2>
+  <p class="mut" style="margin:6px 0 0">É quem vai trabalhar contigo e com os cobots em todas as missões.</p>
+  <div class="gen">
+    <button type="button" class="gc" data-g="m"><div class="gav bob"></div><b>Masculino</b></button>
+    <button type="button" class="gc" data-g="f"><div class="gav bob2"></div><b>Feminino</b></button>
+  </div>
+  <label for="i-name">O teu nome</label>
+  <input id="i-name" maxlength="14" placeholder="Ex.: Rita" autocomplete="off">
+  <button class="btn" id="b-go" type="button">Entrar na fábrica</button>
+</section>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.me{display:flex;align-items:center;gap:10px}
+.mini{width:52px;height:64px;background:var(--pn);border-radius:14px;padding:4px 6px 0;overflow:hidden}
+.me b{display:block;font-size:17px}.me small{color:var(--ye);font-family:Bungee;font-size:14px}
+.ic{background:var(--pn);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600}
+.prog{height:12px;background:var(--dk);border-radius:99px;overflow:hidden;margin:12px 0 4px}
+.prog i{display:block;height:100%;background:var(--or);border-radius:99px;transition:width .6s}
+.line{list-style:none;padding:0;margin:16px 0;display:grid;gap:14px;position:relative}
+.line::before{content:'';position:absolute;left:38px;top:24px;bottom:24px;width:6px;background:repeating-linear-gradient(var(--ye) 0 10px,transparent 10px 20px)}
+.st{width:100%;display:flex;gap:14px;align-items:center;background:var(--pn);border-radius:18px;padding:12px;text-align:left;position:relative;border:2px solid transparent;transition:transform .1s}
+.st:active{transform:scale(.98)}
+.st .ico{width:56px;height:56px;flex:none;background:var(--dk);border-radius:14px;display:grid;place-items:center;padding:7px}
+.st .ico svg{width:100%;height:100%}
+.st.lock .ico{filter:grayscale(1) brightness(.7)}
+.st.done{border-color:var(--gr)}
+.st.next{border-color:var(--or);animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 22px #ff6a2b66}}
+.tx{display:grid;gap:1px}
+.tx small{color:var(--cy);font-size:13px;font-weight:600}
+.tx b{font-size:18px;line-height:1.2}
+.tx em{font-style:normal;font-size:13px;color:var(--mut)}
+.stars span{color:#ffffff33}.stars .y{color:var(--ye)}
+#b-cert{margin:6px 0 14px}
+</style>
+<section class="scr" id="s-map">
+  <header class="top">
+    <div class="me"><div class="mini" id="m-av"></div><div><b id="m-name"></b><small id="m-pts"></small></div></div>
+    <button class="ic" id="b-som" type="button"></button>
+  </header>
+  <div class="haz"></div>
+  <h2 style="font-size:30px;margin-top:16px">A tua fábrica</h2>
+  <p class="mut" style="margin:6px 0 0" id="m-sub"></p>
+  <div class="prog"><i id="m-bar"></i></div>
+  <ol class="line" id="m-list"></ol>
+  <button class="btn" id="b-cert" type="button" hidden>Abrir o meu prémio</button>
+  <button class="ghost" id="b-reset" type="button">Recomeçar do zero</button>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sheet[hidden]{display:none}
+.sh{background:var(--pn);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:22px 18px 28px;display:grid;gap:10px;animation:rise .25s}
+@keyframes rise{from{transform:translateY(100%)}}
+.sh>b{font-family:Bungee;font-size:22px;font-weight:400}
+#i-m{font-family:Bungee;font-size:24px;text-align:center;letter-spacing:.2em;text-transform:uppercase}
+.row2{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.err{color:var(--pk);margin:0;min-height:1.5em;font-weight:600}
+</style>
+<div class="sheet" id="sheet" hidden>
+  <form class="sh" id="f-m" autocomplete="off">
+    <b id="sh-t"></b>
+    <p class="mut" style="margin:0">Escreve o código que aparece no ecrã do apresentador.</p>
+    <input id="i-m" maxlength="14" autocapitalize="characters" spellcheck="false" aria-label="Código da missão">
+    <p class="err" id="sh-e"></p>
+    <div class="row2"><button type="button" class="ghost" id="b-shx">Cancelar</button><button class="btn">Desbloquear</button></div>
+  </form>
+</div>
+
+<style>
+#s-game.on{padding:0;height:100dvh;min-height:0;overflow:hidden;position:relative}
+.ghud{position:relative;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:var(--dk);border-bottom:3px solid var(--or)}
+#g-score{font-family:Bungee;font-weight:400;font-size:22px;color:var(--ye)}
+#g-info{font-weight:800;font-size:15px;text-align:right}
+#arena{flex:1;position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.ov{position:absolute;inset:0;background:#112426f2;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.ov[hidden]{display:none}
+.cin{display:grid;gap:12px;text-align:center;max-width:420px}
+.tag{justify-self:center;background:var(--cy);color:var(--dk);font-weight:800;font-size:13px;padding:4px 12px;border-radius:99px}
+.cin h2{font-size:clamp(28px,8vw,38px)}
+.cin p{margin:0;font-size:17px}
+.duo{display:flex;justify-content:center;align-items:flex-end;gap:18px}
+.duo>div{height:120px;aspect-ratio:120/165}
+.cd{position:absolute;inset:0;display:grid;place-items:center;font-family:Bungee;font-size:120px;color:var(--or);z-index:30;pointer-events:none;text-shadow:0 8px 0 #0006}
+.cd[hidden]{display:none}
+.pop2{animation:pop .7s}@keyframes pop{from{transform:scale(2.4);opacity:0}}
+.popt{position:absolute;font-family:Bungee;font-size:18px;pointer-events:none;animation:up .8s forwards;text-shadow:0 2px 0 #000a;z-index:5;white-space:nowrap}
+@keyframes up{to{translate:0 -56px;opacity:0}}
+.hurt{animation:hurt .35s}@keyframes hurt{50%{box-shadow:inset 0 0 0 999px #ff5d8f44}}
+</style>
+<section class="scr" id="s-game">
+  <header class="ghud"><button class="ic" id="b-quit" type="button">Sair</button><b id="g-score">0 pts</b><span id="g-info"></span></header>
+  <div id="arena"></div>
+  <div class="ov" id="intro" hidden></div>
+  <div class="cd" id="cdn" hidden></div>
+</section>
+
+<style>
+#s-res{justify-content:center;text-align:center;gap:12px}
+#r-av{height:190px;aspect-ratio:120/165;margin:0 auto}
+#r-st{font-size:46px;letter-spacing:6px}
+.pts{font-family:Bungee;font-size:44px;margin:0;color:var(--ye)}
+.pts small{font-size:18px;color:var(--ink)}
+.fact{background:var(--pn);border-radius:18px;padding:14px 16px;text-align:left;border-left:6px solid var(--cy)}
+.fact b{color:var(--cy)}.fact p{margin:4px 0 0}
+.nb{color:var(--gr);font-weight:800;margin:0}
+</style>
+<section class="scr" id="s-res">
+  <div id="r-av" class="bob"></div>
+  <h2 id="r-t" style="font-size:28px"></h2>
+  <div id="r-st" class="stars"></div>
+  <p class="pts"><span id="r-pts"></span> <small>pts</small></p>
+  <p class="nb" id="r-nb" hidden>Novo recorde!</p>
+  <p id="r-msg" style="margin:0;font-size:17px"></p>
+  <div class="fact"><b>Sabias que?</b><p id="r-fact"></p></div>
+  <button class="btn" id="b-back" type="button">Voltar à fábrica</button>
+  <button class="ghost" id="b-again" type="button">Jogar outra vez</button>
+</section>
+
+<style>
+#s-prize{justify-content:center;align-items:center;text-align:center;gap:14px}
+.gift{width:min(210px,56vw);height:min(210px,56vw);animation:wig 1.5s ease-in-out infinite;padding:0}
+.gift svg{width:100%;height:100%;overflow:visible}
+@keyframes wig{0%,40%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-3deg)}}
+.gift .lid{transform-box:fill-box;transform-origin:center;transition:transform .6s,opacity .6s}
+.gift.open{animation:none}.gift.open .lid{transform:translate(60px,-140px) rotate(45deg);opacity:0}
+.prz{display:grid;gap:14px;justify-items:center;animation:pop .7s}
+.prz[hidden]{display:none}
+.troph{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:170px}
+.troph>div{height:100%;aspect-ratio:120/165}
+.prz small{font-weight:800;color:var(--cy);font-size:14px}
+.prz h2{font-size:clamp(32px,10vw,44px);color:var(--ye)}
+.prz blockquote{margin:0;font-size:clamp(20px,5.6vw,24px);line-height:1.3;font-weight:600;max-width:24ch}
+.prz blockquote b{color:var(--or);font-weight:800}
+.p3{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.p3 span{border-radius:99px;padding:5px 12px;font-weight:800;font-size:13px;color:var(--dk)}
+</style>
+<section class="scr" id="s-prize">
+  <h2 style="font-size:30px">Turno concluído!</h2>
+  <p class="mut" style="margin:0" id="pz-sub">A fábrica tem uma coisa para ti.</p>
+  <button type="button" class="gift" id="gift" aria-label="Abrir o prémio"><svg viewBox="0 0 200 200">
+    <rect x="30" y="86" width="140" height="100" rx="8" fill="#ff6a2b"/><rect x="30" y="160" width="140" height="14" fill="#1a1a1a"/><path d="M30 160h140v14H30z" fill="url(#hz)"/>
+    <rect x="90" y="86" width="20" height="100" fill="#ffc93c"/>
+    <g class="lid"><rect x="22" y="62" width="156" height="30" rx="6" fill="#ff8a4d"/><rect x="90" y="62" width="20" height="30" fill="#ffc93c"/><ellipse cx="82" cy="52" rx="20" ry="12" fill="#ffc93c"/><ellipse cx="118" cy="52" rx="20" ry="12" fill="#ffc93c"/><circle cx="100" cy="56" r="9" fill="#e9a91a"/></g>
+    <defs><pattern id="hz" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="20" fill="#ffc93c"/></pattern></defs>
+  </svg></button>
+  <p class="mut" id="gtip" style="margin:0;font-weight:600">Toca na caixa para abrir</p>
+  <div class="prz" id="prz" hidden>
+    <div class="troph"><div id="pz-av"></div><div><svg viewBox="0 0 120 165" class="av"><path d="M30 24h60v30q0 30-30 34q-30-4-30-34z" fill="#ffc93c"/><path d="M30 32h-14q0 26 20 28M90 32h14q0 26-20 28" stroke="#ffc93c" stroke-width="7" fill="none"/><rect x="54" y="88" width="12" height="26" fill="#e9a91a"/><rect x="34" y="114" width="52" height="14" rx="4" fill="#e9a91a"/><rect x="26" y="128" width="68" height="26" rx="5" fill="#10282b"/><text x="60" y="146" font-size="13" text-anchor="middle" fill="#ffc93c" font-family="Bungee,Impact,sans-serif">5.0</text><path d="M44 36l4 12" stroke="#fff" stroke-width="5" opacity=".6" stroke-linecap="round"/></svg></div></div>
+    <small>Ganhaste o prémio</small>
+    <h2>Humano 5.0</h2>
+    <blockquote>O futuro da indústria não são máquinas no lugar das pessoas. <b>São máquinas ao lado das pessoas.</b></blockquote>
+    <div class="p3"><span style="background:#ff5d8f">Pessoas no centro</span><span style="background:#6fdc8c">Planeta protegido</span><span style="background:#3fd9ff">Pronta para qualquer crise</span></div>
+    <button class="btn" id="b-tocert" type="button">Ver o meu certificado</button>
+  </div>
+</section>
+
+<style>
+#s-fin{justify-content:center;gap:16px}
+.cert{background:var(--ink);color:var(--dk);border-radius:24px;padding:14px;display:grid;gap:8px;text-align:center;box-shadow:0 10px 0 #0005}
+.cert small{font-weight:800;color:var(--or);font-size:14px}
+#f-av{height:170px;aspect-ratio:120/165;margin:0 auto}
+#f-name{font-size:34px}
+.ftitle{font-family:Bungee;font-size:20px;background:var(--dk);color:var(--ye);border-radius:12px;padding:8px;margin:0}
+.tot{font-family:Bungee;font-size:42px;margin:0}
+#f-list{list-style:none;padding:0;margin:0;display:grid;gap:4px;text-align:left;font-size:14px}
+#f-list li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #10282b33;padding:3px 4px}
+</style>
+<section class="scr" id="s-fin">
+  <div class="cert">
+    <div class="haz"></div>
+    <small>Certificado Fábrica 5.0</small>
+    <div id="f-av"></div>
+    <h2 id="f-name"></h2>
+    <p class="ftitle" id="f-title"></p>
+    <p class="tot"><span id="f-pts"></span> pts</p>
+    <ul id="f-list"></ul>
+    <p style="margin:0;font-weight:800;color:#ff6a2b">Máquinas ao lado das pessoas.</p>
+    <p style="margin:0;font-weight:600">Mostra este ecrã ao apresentador.</p>
+    <div class="haz"></div>
+  </div>
+  <button class="btn" id="b-fback" type="button">Voltar à fábrica</button>
+</section>
+
+<style>
+/* Missão 1 – Labirinto Espelho */
+.lab{display:flex;flex-direction:column;align-items:center;height:100%;padding:8px 12px 12px;gap:6px}
+.ltip{margin:0;min-height:42px;text-align:center;font-weight:700;font-size:15px;line-height:1.3;display:grid;place-items:center}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;align-self:stretch;max-width:420px;margin:0 auto;width:100%}
+.lbl b{font-family:Bungee;font-weight:400;font-size:16px}.lbl span{color:var(--mut);font-weight:600}
+.mz{position:relative;background:#0b1b1d;border:3px solid var(--pn2);border-radius:10px;box-sizing:content-box;flex:none}
+.mz .w{position:absolute;background:#34444b;box-shadow:inset 0 0 0 2px #26343a}
+.gl{position:absolute;display:grid;place-items:center;font-size:26px;color:var(--ye)}
+.ga{background:radial-gradient(circle,#ff5d8f77 25%,transparent 70%)}
+.gb{background:#c98b5e;box-shadow:inset 0 0 0 4px #8d5a3b,inset 0 -50% 0 0 #b8794d;border-radius:4px;transform:scale(.72)}
+.ch{position:absolute;left:0;top:0;transition:left .14s,top .14s;padding:2px;z-index:2}
+.ch svg{height:100%;width:auto;margin:auto;display:block}
+.ch.bump{animation:bump .2s}@keyframes bump{50%{transform:translate(var(--bx),var(--by))}}
+.ch.done{filter:drop-shadow(0 0 8px #6fdc8c)}
+.pad4{display:grid;grid-template-columns:repeat(4,56px) auto;gap:8px;margin-top:auto}
+.pad4 button{background:var(--pn2);border-radius:14px;font-size:20px;height:52px}
+.pad4 .rs{font-size:13px;font-weight:800;padding:0 12px;background:var(--pn)}
+/* Missão 2 – Gémeo Digital */
+.gm{display:flex;flex-direction:column;justify-content:center;height:100%;padding:10px 12px 12px;gap:6px}
+.cap{font-weight:800;font-size:13px;display:flex;justify-content:space-between}
+.cap.c1{color:var(--cy)}.cap.c2{color:var(--or)}
+.pan{position:relative;border-radius:14px;overflow:hidden;border:3px solid var(--pn2)}
+.pan svg{display:block;width:100%;height:auto}
+.twin{border-color:var(--cy)}
+.twin::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(63,217,255,.12) 0 2px,transparent 2px 6px);pointer-events:none}
+.real{border-color:var(--or);cursor:crosshair}
+.gfb{background:var(--dk);border-radius:14px;padding:10px;text-align:center;font-weight:800;min-height:46px;margin-top:4px}
+/* Missão 3 – Passadeira */
+.belt{position:absolute;inset:0;background:#0b1b1d}
+.lane{position:absolute;top:0;bottom:0;width:40%;background:repeating-linear-gradient(0deg,#2a3f42 0 18px,#203437 18px 36px);border-inline:5px solid #3b5559;animation:belt .5s linear infinite}
+.l1{left:6%}.l2{right:6%}
+@keyframes belt{to{background-position:0 36px}}
+.scan{position:absolute;left:0;right:0;top:17%;height:6px;background:var(--cy);box-shadow:0 0 20px var(--cy);z-index:2}
+.scan span{position:absolute;right:8px;top:-24px;font-size:12px;font-weight:800;color:var(--cy)}
+.exit{position:absolute;left:0;right:0;bottom:0;height:26px;background:repeating-linear-gradient(-45deg,var(--ye) 0 12px,#1a1a1a 12px 24px);z-index:2}
+.piece{position:absolute;left:0;top:0;width:64px;height:64px;will-change:transform;z-index:3}
+.piece svg{width:100%;height:100%;pointer-events:none}
+.ptag{position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-size:11px;font-weight:800;padding:1px 7px;border-radius:7px;white-space:nowrap;pointer-events:none}
+.ptag:empty{display:none}
+.ptag.ok{background:var(--gr);color:#0b1a0f}.ptag.no{background:var(--pk);color:#2a0612}
+.piece.hit{animation:zap .3s forwards}.piece.oops{animation:oops .3s forwards}
+@keyframes zap{to{scale:1.7;opacity:0}}@keyframes oops{to{scale:.3;opacity:0;rotate:90deg}}
+/* Missão 4 – Céu */
+.sky{position:absolute;inset:0;background:linear-gradient(#56c9e8,#bdeef7 62%,#eaf8ee);overflow:hidden;transition:filter .4s}
+.ground{position:absolute;left:0;right:0;bottom:0;height:42px;background:#2f5b44;border-top:5px solid #3f7a5a}
+.co2{position:absolute;top:10px;left:10px;background:#10282bcc;border-radius:12px;padding:6px 10px;font-weight:800;font-size:13px;z-index:4}
+.pl{position:absolute;bottom:26px;left:0;width:80px;height:110px;z-index:3;will-change:transform}
+.fall{position:absolute;left:0;top:0;width:66px;text-align:center;will-change:transform;z-index:2;pointer-events:none}
+.fall svg{width:50px;height:50px;display:block;margin:auto}
+.fall span{display:inline-block;background:#fff;color:#10282b;border-radius:8px;font-size:11px;font-weight:800;padding:0 6px}
+.fall.bad span{background:#2b2b2b;color:#fff}
+/* Missão 5 – Cadeia em Crise */
+.cad{display:flex;flex-direction:column;height:100%;padding:10px 12px 12px;gap:8px}
+.alert{background:var(--dk);border:3px solid var(--or);border-radius:16px;padding:8px 12px;text-align:center;font-weight:800;font-size:15px;line-height:1.25;min-height:54px;display:grid;place-items:center}
+.alert.go{animation:al .5s}@keyframes al{30%{background:var(--or);color:var(--dk);transform:scale(1.04)}}
+.mapw{flex:1;min-height:0;position:relative}
+.mapw svg{position:absolute;inset:0;width:100%;height:100%}
+.lkl{stroke-width:7;stroke-dasharray:10 8;stroke-linecap:round;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:36}}
+.nn{fill:var(--ink);font-weight:800;font-size:14px;text-anchor:middle;pointer-events:none}
+.ni{fill:#10282b;font-weight:800;font-size:22px;text-anchor:middle;pointer-events:none}
+.fl{fill:var(--ink);font-size:14px;font-weight:800;text-anchor:middle}
+.fl.stop{fill:var(--pk)}
+.nd{cursor:pointer}
+.nd circle.warn{animation:wpulse .45s ease-in-out infinite}
+@keyframes wpulse{50%{opacity:.45}}
+.leg{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;font-size:13px;font-weight:700;color:var(--mut)}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:99}
+.conf i{position:absolute;top:-16px;width:9px;height:15px;border-radius:2px;animation:fall 1.9s ease-in forwards}
+@keyframes fall{to{transform:translate(var(--x),108vh) rotate(var(--r))}}
+</style>
+
+<script>
+{
+/* ============ CONFIGURAÇÃO (muda aqui) ============ */
+const CFG={
+  exigirCodigoEntrada:true,
+  codigoEntrada:'COBOT',
+  exigirCodigosMissoes:true,
+  codigos:['ESPELHO','GEMEO','OLHO','VERDE','CADEIA']
+};
+/* ================================================== */
+
+const $=s=>document.querySelector(s);
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const rand=n=>Math.floor(Math.random()*n);
+const KEY='fabrica50-final';
+let S={entrou:false,nome:'',gen:'',av:null,best:{},abertas:[],som:true};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S=Object.assign(S,d)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- Som ---------- */
+let ac=null;
+function tone(f=440,d=.15,type='sine',v=.12){if(!S.som)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const sGood=()=>{tone(660,.09,'triangle');setTimeout(()=>tone(990,.12,'triangle'),70)};
+const sBad=()=>{tone(150,.28,'sawtooth',.08);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}};
+const sWin=()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.18,'triangle'),i*110));
+
+/* ---------- Bonecos ---------- */
+const SKINS=['#ffe0c2','#f1b98c','#c98b5e','#8d5a3b','#5a3825'];
+const HC=['#2a1c14','#6b3f22','#d9a441','#e6e6e6'];
+const SHIRTS=['#ff6a2b','#3fd9ff','#ffc93c','#ff5d8f'];
+const PRE={m:{g:'m',skin:1,hair:0,hc:0,shirt:0,acc:0},f:{g:'f',skin:1,hair:1,hc:1,shirt:1,acc:0}};
+const AV=()=>S.av||PRE.m;
+
+function avatar(a,m='feliz'){
+  const sk=SKINS[a.skin],hc=HC[a.hc],sh=SHIRTS[a.shirt];
+  const back=a.hair===1?`<path d="M31 50Q18 96 38 104L45 60Z M89 50Q102 96 82 104L75 60Z" fill="${hc}"/>`:'';
+  let front=`<path d="M29 58Q27 22 60 22Q93 22 91 58Q86 38 60 37Q34 38 29 58Z" fill="${hc}"/>`;
+  const st='stroke="#2b1a12" stroke-width="3.5" fill="none" stroke-linecap="round"';
+  const mouth={feliz:`<path d="M48 68Q60 81 72 68" ${st}/>`,triste:`<path d="M50 77Q60 67 70 77" ${st}/>`,uau:'<ellipse cx="60" cy="73" rx="6" ry="7.5" fill="#2b1a12"/>',normal:`<path d="M51 72H69" ${st}/>`}[m];
+  const eyes=m==='feliz'?`<path d="M44 57Q49 51 54 57M66 57Q71 51 76 57" ${st}/>`:'<circle cx="49" cy="56" r="4" fill="#2b1a12"/><circle cx="71" cy="56" r="4" fill="#2b1a12"/>';
+  const lash=a.g==='f'?'<path d="M43 52l-4-3M77 52l4-3" stroke="#2b1a12" stroke-width="2.5" stroke-linecap="round"/>':'';
+  const acc='<path d="M25 50Q27 15 60 15Q93 15 95 50Z" fill="#ffc93c"/><rect x="19" y="45" width="82" height="9" rx="4.5" fill="#e9a91a"/><rect x="55" y="16" width="10" height="30" rx="4" fill="#ffe08a"/>';
+  return `<svg viewBox="0 0 120 165" class="av" aria-hidden="true">
+<rect x="40" y="134" width="16" height="29" rx="7" fill="#2d3b55"/><rect x="64" y="134" width="16" height="29" rx="7" fill="#2d3b55"/>
+<rect x="17" y="94" width="17" height="42" rx="8.5" fill="${sh}"/><rect x="86" y="94" width="17" height="42" rx="8.5" fill="${sh}"/>
+<circle cx="25.5" cy="138" r="7.5" fill="${sk}"/><circle cx="94.5" cy="138" r="7.5" fill="${sk}"/>
+<rect x="29" y="87" width="62" height="56" rx="20" fill="${sh}"/>
+<rect x="44" y="102" width="32" height="15" rx="5" fill="#fff" fill-opacity=".9"/><text x="60" y="113.5" font-size="10" text-anchor="middle" font-family="Bungee,Impact,sans-serif" fill="#112426">5.0</text>
+<rect x="52" y="78" width="16" height="13" fill="${sk}"/>
+${back}<circle cx="60" cy="56" r="30" fill="${sk}"/>
+<circle cx="41" cy="66" r="5" fill="#ff5d8f" opacity=".35"/><circle cx="79" cy="66" r="5" fill="#ff5d8f" opacity=".35"/>
+${eyes}${lash}${mouth}${front}${acc}</svg>`;
+}
+function cobot(m='feliz'){
+  const eyes=m==='triste'?'<path d="M43 51h11M66 51h11" stroke="#3fd9ff" stroke-width="5" stroke-linecap="round"/>':'<rect x="43" y="42" width="11" height="15" rx="5.5" fill="#3fd9ff"/><rect x="66" y="42" width="11" height="15" rx="5.5" fill="#3fd9ff"/>';
+  const mo=m==='triste'?'M50 66Q60 60 70 66':'M50 61Q60 68 70 61';
+  return `<svg viewBox="0 0 120 165" class="av" aria-hidden="true">
+<line x1="60" y1="9" x2="60" y2="23" stroke="#c9d3d6" stroke-width="4"/><circle cx="60" cy="8" r="6" fill="#ff6a2b"/>
+<rect x="25" y="22" width="70" height="56" rx="22" fill="#e9eef0"/><rect x="33" y="31" width="54" height="39" rx="14" fill="#10282b"/>
+${eyes}<path d="${mo}" stroke="#3fd9ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+<rect x="54" y="78" width="12" height="10" fill="#9fb0b5"/>
+<path d="M33 100Q12 108 15 132" stroke="#c9d3d6" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M87 100Q108 108 105 132" stroke="#c9d3d6" stroke-width="11" fill="none" stroke-linecap="round"/>
+<path d="M9 134h12M99 134h12" stroke="#ff6a2b" stroke-width="6" stroke-linecap="round"/>
+<rect x="31" y="87" width="58" height="50" rx="17" fill="#e9eef0"/><circle cx="60" cy="110" r="9" fill="#ff6a2b"/><circle cx="60" cy="110" r="4" fill="#ffc93c"/>
+<rect x="35" y="137" width="50" height="24" rx="9" fill="#9fb0b5"/><rect x="35" y="150" width="50" height="5" fill="#ffc93c"/></svg>`;
+}
+
+/* ---------- Ícones e desenhos ---------- */
+const gear=bad=>`<svg viewBox="0 0 60 60"><g fill="${bad?'#d98b5f':'#c9d3d6'}">${[0,45,90,135,180,225,270,315].filter(r=>!(bad&&r===135)).map(r=>`<rect x="25" y="1" width="10" height="14" rx="2.5" transform="rotate(${r} 30 30)"/>`).join('')}<circle cx="30" cy="30" r="20"/></g><circle cx="30" cy="30" r="7" fill="#112426"/>${bad?'<path d="M14 19l9 7-5 6 10 5-4 9" stroke="#2b1a12" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="22" r="4" fill="#8a3d1c"/>':'<circle cx="23" cy="22" r="3" fill="#fff" opacity=".6"/>'}</svg>`;
+const ICN={
+  sol:'<svg viewBox="0 0 60 60"><g stroke="#ff9f1c" stroke-width="5" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(r=>`<line x1="30" y1="4" x2="30" y2="11" transform="rotate(${r} 30 30)"/>`).join('')+'</g><circle cx="30" cy="30" r="15" fill="#ffc93c"/></svg>',
+  vento:'<svg viewBox="0 0 60 60"><rect x="28" y="26" width="4" height="32" fill="#e9eef0"/><g fill="#fff" stroke="#9fb0b5" stroke-width="1.5"><path d="M30 26L27 4Q30 2 33 4Z"/><path d="M30 26L27 4Q30 2 33 4Z" transform="rotate(120 30 26)"/><path d="M30 26L27 4Q30 2 33 4Z" transform="rotate(240 30 26)"/></g><circle cx="30" cy="26" r="4" fill="#3fd9ff"/></svg>',
+  recicla:'<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="#6fdc8c"/><path d="M30 13A17 17 0 1 1 14 36" stroke="#10282b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M8 32l6 7 7-6" stroke="#10282b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  carvao:'<svg viewBox="0 0 60 60"><path d="M6 50L14 34L24 38L30 24L42 30L52 40L56 52Z" fill="#1f2226"/><path d="M12 52L20 42L30 46L40 38L50 52Z" fill="#33373d"/><path d="M30 24L34 32M42 30L40 38M14 34L18 42" stroke="#4a5058" stroke-width="2"/><circle cx="26" cy="30" r="1.6" fill="#6b737d"/></svg>',
+  fumo:'<svg viewBox="0 0 60 60"><g fill="#59606a"><circle cx="20" cy="34" r="12"/><circle cx="34" cy="26" r="15"/><circle cx="44" cy="38" r="11"/><rect x="18" y="36" width="28" height="13" rx="6"/></g><circle cx="30" cy="24" r="4" fill="#7d858f"/></svg>',
+  barril:'<svg viewBox="0 0 60 60"><rect x="15" y="6" width="30" height="48" rx="6" fill="#2b2f36"/><rect x="13" y="16" width="34" height="5" rx="2" fill="#535a64"/><rect x="13" y="38" width="34" height="5" rx="2" fill="#535a64"/><path d="M30 24q-6 8 0 11q6-3 0-11z" fill="#ff6a2b"/></svg>',
+  gasoleo:'<svg viewBox="0 0 60 60"><path d="M14 14H40L48 22V54H14Z" fill="#d62828"/><path d="M14 14H40L48 22V54H14Z" fill="none" stroke="#8f1b1b" stroke-width="3"/><rect x="18" y="6" width="14" height="8" rx="2" fill="#333"/><path d="M20 26L42 46M42 26L20 46" stroke="#8f1b1b" stroke-width="4"/><rect x="40" y="8" width="6" height="10" fill="#333" transform="rotate(30 43 13)"/></svg>',
+  lixo:'<svg viewBox="0 0 60 60"><path d="M14 22Q10 54 30 55Q50 54 46 22Z" fill="#3a3f46"/><path d="M22 22l8-12 8 12" stroke="#3a3f46" stroke-width="6" fill="none" stroke-linejoin="round"/><path d="M20 34q10 6 20 0" stroke="#59606a" stroke-width="3" fill="none"/></svg>',
+  lab:'<svg viewBox="0 0 60 60"><rect x="4" y="4" width="52" height="52" rx="6" fill="#0b1b1d" stroke="#3b5559" stroke-width="3"/><path d="M16 4V30M16 42H40M28 16V30M40 4V18M44 30H56M28 42V56" stroke="#3b5559" stroke-width="5"/><circle cx="10" cy="50" r="4" fill="#ff6a2b"/><circle cx="50" cy="10" r="4" fill="#3fd9ff"/><path d="M10 50Q22 36 50 10" stroke="#ffc93c" stroke-width="2" fill="none" stroke-dasharray="3 3"/></svg>',
+  gemeo:'<svg viewBox="0 0 60 60"><rect x="4" y="6" width="34" height="26" rx="4" fill="#10282b" stroke="#3fd9ff" stroke-width="3"/><rect x="22" y="28" width="34" height="26" rx="4" fill="#e9eef0" stroke="#ff6a2b" stroke-width="3"/><path d="M10 24L18 16L24 20L32 12" stroke="#3fd9ff" stroke-width="2.5" fill="none"/><circle cx="46" cy="40" r="5" fill="#ff3b3b"/></svg>',
+  braco:'<svg viewBox="0 0 60 60"><rect x="8" y="46" width="24" height="9" rx="3" fill="#9fb0b5"/><path d="M20 46L20 30L42 16" stroke="#e9eef0" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="30" r="5" fill="#ff6a2b"/><path d="M42 16l8-4M42 16l6 7" stroke="#3fd9ff" stroke-width="4" stroke-linecap="round"/><path d="M8 20q6-8 14-4" stroke="#ffc93c" stroke-width="3" fill="none" stroke-dasharray="3 4"/></svg>',
+  rede:'<svg viewBox="0 0 60 60"><g stroke="#3b5559" stroke-width="3"><line x1="10" y1="10" x2="30" y2="30"/><line x1="50" y1="10" x2="30" y2="30"/><line x1="10" y1="50" x2="30" y2="30"/><line x1="50" y1="50" x2="30" y2="30"/></g><circle cx="10" cy="10" r="7" fill="#ff6a2b"/><circle cx="50" cy="10" r="7" fill="#3fd9ff"/><circle cx="10" cy="50" r="7" fill="#ff5d8f"/><circle cx="50" cy="50" r="7" fill="#ff3b3b"/><rect x="21" y="22" width="18" height="16" rx="3" fill="#e9eef0"/></svg>'
+};
+
+/* ---------- Missões ---------- */
+const MIS=[
+ {t:'Labirinto Espelho',p:'Colaboração humano-robô',ico:ICN.lab,run:gLab,
+  how:'Tu e o cobot mexem-se ao mesmo tempo, cada um no seu labirinto. Mas o cobot está virado para ti e copia-te em espelho: a esquerda e a direita ficam trocadas. Leva-te à estrela e o cobot à caixa. Desliza o dedo ou usa as setas.',
+  fact:'Trabalhar com um cobot é coordenação: a pessoa planeia e decide, o robô executa com precisão. Na Indústria 5.0 o objetivo não é ter o robô mais rápido, é ter a melhor equipa entre pessoas e máquinas.'},
+ {t:'Gémeo Digital',p:'Segurança e manutenção',ico:ICN.gemeo,run:gGemeo,
+  how:'Em cima está o gémeo digital: a cópia virtual da fábrica, tal como devia estar. Em baixo está a fábrica real. Toca nas diferenças antes que virem avarias ou acidentes. Toques errados custam tempo!',
+  fact:'Um gémeo digital é uma réplica virtual de uma máquina ou fábrica, alimentada por sensores em tempo real. Permite detetar problemas e testar decisões antes de mexer no mundo real, protegendo as pessoas que lá trabalham.'},
+ {t:'Olho Humano',p:'IA com supervisão humana',ico:gear(true),run:gQual,
+  how:'As peças descem nas passadeiras. Toca nas que têm defeito (rachadas, cor de ferrugem) antes que cheguem ao cliente. A IA põe etiquetas… mas às vezes engana-se!',
+  fact:'Chama-se “human-in-the-loop”: a IA analisa e sugere, mas é uma pessoa que valida. Foi o que fizeste quando apanhaste os erros da IA.'},
+ {t:'Fábrica Verde',p:'Sustentabilidade',ico:ICN.sol,run:gVerde,
+  how:'Arrasta o dedo para mover o teu operador. Apanha energia solar, eólica e materiais reciclados. Foge do carvão, do petróleo e do gasóleo.',
+  fact:'A sustentabilidade é um dos três pilares da Indústria 5.0 definidos pela Comissão Europeia em 2021, ao lado da centralidade no ser humano e da resiliência.'},
+ {t:'Cadeia em Crise',p:'Resiliência',ico:ICN.rede,run:gCadeia,
+  how:'A fábrica precisa de peças. Toca num fornecedor para o ligar (podes ter 2 ao mesmo tempo). Quando um fica amarelo, vem aí uma crise: troca-o antes que fique vermelho e a ligação caia!',
+  fact:'Ter vários fornecedores, produzir mais perto de casa e ter alternativas como a impressão 3D tornam uma fábrica resiliente. A falta de chips de 2021 parou fábricas que dependiam de um só fornecedor.'}
+];
+
+/* ---------- Navegação ---------- */
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0)}
+const total=()=>Object.values(S.best).reduce((a,b)=>a+b,0);
+const stars=s=>s>=800?3:s>=500?2:s>=200?1:0;
+const starsHTML=n=>[0,1,2].map(k=>`<span class="${k<n?'y':''}">★</span>`).join('');
+
+/* ---------- Entrada ---------- */
+$('#h-cobot').innerHTML=cobot();$('#h-human').innerHTML=avatar(PRE.f);
+if(!CFG.exigirCodigoEntrada){$('#s-code').classList.add('nocode');$('#lead').textContent='Pessoas e máquinas, lado a lado. Os portões estão abertos.';$('#b-open').textContent='Entrar'}
+$('#b-hint').onclick=()=>{$('#hint').hidden=false;$('#b-hint').hidden=true};
+const goAv=()=>{S.entrou=true;save();renderGen();show('s-av')};
+$('#f-code').addEventListener('submit',e=>{
+  e.preventDefault();if(!CFG.exigirCodigoEntrada){sGood();goAv();return}
+  const i=$('#i-code');
+  if(norm(i.value)===norm(CFG.codigoEntrada)){i.classList.add('ok-flash');sWin();setTimeout(goAv,650)}
+  else{sBad();i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.value=''}
+});
+
+/* ---------- Escolha de operador ---------- */
+function renderGen(){
+  document.querySelectorAll('.gc').forEach(b=>{const g=b.dataset.g;b.querySelector('.gav').innerHTML=avatar(PRE[g],S.gen===g?'feliz':'normal');b.classList.toggle('sel',S.gen===g)});
+  $('#i-name').value=S.nome||'';
+}
+$('.gen').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;S.nome=$('#i-name').value;S.gen=b.dataset.g;S.av=PRE[S.gen];sGood();renderGen()});
+$('#b-go').onclick=()=>{
+  const n=$('#i-name').value.trim();
+  if(!S.gen){const g=$('.gen');g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');sBad();return}
+  if(!n){const i=$('#i-name');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();sBad();return}
+  S.nome=n;save();sWin();renderMap();show('s-map');
+};
+
+/* ---------- Mapa ---------- */
+function isOpen(i){return !CFG.exigirCodigosMissoes||S.abertas.includes(i)}
+function renderMap(){
+  $('#m-av').innerHTML=avatar(AV());$('#m-name').textContent=S.nome;$('#m-pts').textContent=total()+' pts';
+  $('#m-sub').textContent=CFG.exigirCodigosMissoes?'Cada estação abre com o código que aparece na apresentação.':'Escolhe uma estação para começar a trabalhar.';
+  const feitos=MIS.filter((m,i)=>S.best[i]!=null).length;
+  $('#m-bar').style.width=(feitos/MIS.length*100)+'%';
+  const nxt=MIS.findIndex((m,i)=>S.best[i]==null);
+  $('#m-list').innerHTML=MIS.map((m,i)=>{const b=S.best[i],o=isOpen(i);
+    const stt=b!=null?`<span class="stars">${starsHTML(stars(b))}</span> · ${b} pts`:o?'Pronta a jogar':'Bloqueada · precisa de código';
+    return `<li><button type="button" class="st${o?'':' lock'}${b!=null?' done':''}${i===nxt?' next':''}" data-m="${i}"><span class="ico">${m.ico}</span><span class="tx"><small>${m.p}</small><b>${m.t}</b><em>${stt}</em></span></button></li>`}).join('');
+  $('#b-cert').hidden=feitos<MIS.length;
+  $('#b-som').textContent=S.som?'Som: ligado':'Som: desligado';
+}
+let pend=null;
+$('#m-list').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const i=+b.dataset.m;tone(600,.06,'triangle');
+  if(isOpen(i))startMission(i);else{pend=i;$('#sh-t').textContent=MIS[i].t;$('#sh-e').textContent='';$('#i-m').value='';$('#sheet').hidden=false;setTimeout(()=>$('#i-m').focus(),50)}});
+$('#b-shx').onclick=()=>{$('#sheet').hidden=true};
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
+$('#f-m').addEventListener('submit',e=>{e.preventDefault();
+  if(norm($('#i-m').value)===norm(CFG.codigos[pend])){S.abertas.push(pend);save();$('#sheet').hidden=true;sWin();renderMap();startMission(pend)}
+  else{sBad();$('#sh-e').textContent='Código errado. Olha bem para o ecrã!';const f=$('#f-m');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake')}});
+$('#b-som').onclick=()=>{S.som=!S.som;save();renderMap();tone(700,.08)};
+let rz=0;$('#b-reset').onclick=()=>{const b=$('#b-reset');if(Date.now()-rz<3000){try{localStorage.removeItem(KEY)}catch(e){}location.reload();return}rz=Date.now();b.textContent='Tens a certeza? Toca outra vez para apagar tudo';setTimeout(()=>b.textContent='Recomeçar do zero',3000)};
+$('#b-cert').onclick=()=>openPrize();
+const allDone=()=>MIS.every((m,i)=>S.best[i]!=null);
+function openPrize(){const g=$('#gift');g.classList.remove('open');g.hidden=false;$('#gtip').hidden=false;$('#prz').hidden=true;$('#pz-sub').hidden=false;$('#pz-av').innerHTML=avatar(AV(),'feliz');show('s-prize')}
+$('#gift').onclick=()=>{const g=$('#gift');if(g.classList.contains('open'))return;g.classList.add('open');sWin();S.premio=true;save();
+  setTimeout(()=>{g.hidden=true;$('#gtip').hidden=true;$('#pz-sub').hidden=true;$('#prz').hidden=false;confetti();setTimeout(confetti,500)},650)};
+$('#b-tocert').onclick=()=>{renderFinal();show('s-fin');sGood()};
+
+/* ---------- Motor de jogo ---------- */
+let stops=[],cur=0;
+const addStop=f=>stops.push(f);
+function stopAll(){stops.forEach(f=>{try{f()}catch(e){}});stops=[]}
+function after(ms,f){const t=setTimeout(f,ms);addStop(()=>clearTimeout(t));return t}
+function loop(f){let id,last=performance.now(),on=true;const s=n=>{if(!on)return;const dt=Math.min(50,n-last);last=n;if(f(dt)!==false)id=requestAnimationFrame(s)};id=requestAnimationFrame(s);addStop(()=>{on=false;cancelAnimationFrame(id)})}
+function hud(s,info){$('#g-score').textContent=Math.max(0,Math.round(s))+' pts';$('#g-info').textContent=info}
+const hearts=n=>'♥'.repeat(Math.max(0,n))+'♡'.repeat(Math.max(0,3-n));
+function pop(par,x,y,txt,col){const p=document.createElement('span');p.className='popt';p.textContent=txt;p.style.cssText=`left:${x}px;top:${y}px;color:${col}`;par.appendChild(p);setTimeout(()=>p.remove(),800)}
+function hurt(el){el.classList.remove('hurt');void el.offsetWidth;el.classList.add('hurt')}
+
+function startMission(i){
+  stopAll();cur=i;
+  const old=$('#arena'),A=old.cloneNode(false);old.replaceWith(A);
+  hud(0,'');const m=MIS[i];
+  $('#intro').innerHTML=`<div class="cin"><span class="tag">${m.p}</span><h2>${m.t}</h2><div class="duo"><div class="bob">${avatar(AV(),'uau')}</div><div class="bob2">${cobot()}</div></div><p>${m.how}</p><button class="btn" id="b-start" type="button">Começar</button></div>`;
+  $('#intro').hidden=false;show('s-game');
+  $('#b-start').onclick=()=>{$('#intro').hidden=true;let fin=false;countdown(()=>m.run(A,s=>{if(fin)return;fin=true;finish(s)}))};
+}
+function countdown(cb){const c=$('#cdn');let k=3;c.hidden=false;
+  const step=()=>{c.classList.remove('pop2');void c.offsetWidth;c.classList.add('pop2');
+    if(k===0){c.textContent='Já!';tone(880,.22,'square',.07);after(500,()=>{c.hidden=true;cb()});return}
+    c.textContent=k;tone(440,.12,'square',.07);k--;after(700,step)};step()}
+function finish(sc){
+  stopAll();sc=Math.max(0,Math.round(sc));
+  const prev=S.best[cur];const rec=prev==null||sc>prev;if(rec)S.best[cur]=sc;save();
+  const n=stars(sc),m=MIS[cur];
+  $('#r-av').innerHTML=avatar(AV(),n>=1?'feliz':'triste');
+  $('#r-t').textContent=m.t;$('#r-st').innerHTML=starsHTML(n);$('#r-pts').textContent=sc;
+  $('#r-nb').hidden=!(rec&&prev!=null);
+  $('#r-msg').textContent=['Ainda há margem para melhorar. Tenta outra vez!','Bom começo! A fábrica já está a mexer.','Muito bem! Humano e máquina em sintonia.','Perfeito! És um verdadeiro operador 5.0.'][n];
+  $('#r-fact').textContent=m.fact;$('#b-back').textContent=allDone()&&!S.premio?'Abrir o meu prémio':'Voltar à fábrica';show('s-res');
+  if(n>=2){sWin();confetti()}else tone(330,.3,'triangle');
+}
+$('#b-quit').onclick=()=>{stopAll();$('#cdn').hidden=true;renderMap();show('s-map')};
+$('#b-back').onclick=()=>{if(allDone()&&!S.premio)openPrize();else{renderMap();show('s-map')}};
+$('#b-again').onclick=()=>startMission(cur);
+$('#b-fback').onclick=()=>{renderMap();show('s-map')};
+
+function confetti(){const box=document.createElement('div');box.className='conf';
+  for(let i=0;i<46;i++){const s=document.createElement('i');s.style.cssText=`left:${Math.random()*100}%;background:${['#ff6a2b','#3fd9ff','#ff5d8f','#ffc93c','#6fdc8c'][i%5]};animation-delay:${Math.random()*.5}s;--r:${rand(900)}deg;--x:${rand(160)-80}px`;box.appendChild(s)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),2700)}
+
+/* ---------- Missão 1: Labirinto Espelho ---------- */
+function gLab(A,done){
+  const LV=[
+    [['...#..','..#.#G','#.....','..#..#','....S.'],['#..#.#','....G.','.....#','..S#.#','......'],7],
+    [['.##.##','S...#.','...#.#','....G#','......'],['.....#','.#S#.#','#.....','#.##..','....G.'],9],
+    [['....##','#..#S.','.#..#.','.#....','.#.#.G'],['.S.##G','##....','....#.','.#...#','#..#..'],10]];
+  const TIPS=['Leva-te à estrela e o cobot à caixa. Ele troca a esquerda pela direita!','Usa as paredes a teu favor: se um bate, o outro continua.','Último labirinto! Pensa antes de mexer.'];
+  const C=6,R=5,LIM=25000,DIR={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1]},MIR={L:'R',R:'L',U:'U',D:'D'};
+  A.innerHTML=`<div class="lab"><p class="ltip" id="lt"></p><div class="lbl"><b>Tu</b><span>mexes-te normalmente</span></div><div class="mz" id="mA"></div><div class="lbl"><b>Cobot</b><span>copia-te em espelho ⇄</span></div><div class="mz" id="mB"></div><div class="pad4"><button type="button" data-d="L" aria-label="Esquerda">◀</button><button type="button" data-d="U" aria-label="Cima">▲</button><button type="button" data-d="D" aria-label="Baixo">▼</button><button type="button" data-d="R" aria-label="Direita">▶</button><button type="button" class="rs" id="rs">Recomeçar</button></div></div>`;
+  const lt=A.querySelector('#lt'),mA=A.querySelector('#mA'),mB=A.querySelector('#mB'),W=A.clientWidth,H=A.clientHeight;
+  const cs=Math.max(28,Math.floor(Math.min((W-30)/C,(H-200)/(2*R))));
+  const lbls=A.querySelectorAll('.lbl');lbls.forEach(l=>l.style.maxWidth=C*cs+6+'px');
+  let li=0,a,b,moves=0,tLeft=LIM,state='pause',score=0,fin=false,hinted=false,sw=null;
+  const place=o=>{o.el.style.left=o.p.x*cs+'px';o.el.style.top=o.p.y*cs+'px'};
+  const build=(el,rows,cob)=>{let h='',s,g;
+    rows.forEach((r,y)=>[...r].forEach((ch,x)=>{const st=`left:${x*cs}px;top:${y*cs}px;width:${cs}px;height:${cs}px`;
+      if(ch==='#')h+=`<i class="w" style="${st}"></i>`;if(ch==='S')s={x,y};if(ch==='G'){g={x,y};h+=`<i class="gl ${cob?'gb':'ga'}" style="${st}">${cob?'':'★'}</i>`}}));
+    h+=`<div class="ch" style="width:${cs}px;height:${cs}px">${cob?cobot():avatar(AV(),'normal')}</div>`;
+    el.style.width=C*cs+'px';el.style.height=R*cs+'px';el.innerHTML=h;
+    const o={rows,s,g,p:{x:s.x,y:s.y},el:el.querySelector('.ch'),park:false};place(o);return o};
+  const setup=()=>{a=build(mA,LV[li][0],false);b=build(mB,LV[li][1],true);moves=0;hinted=false};
+  const setLv=()=>{setup();tLeft=LIM;state='play';lt.textContent=`Nível ${li+1}: ${TIPS[li]}`};
+  const next=()=>{li++;if(li>=LV.length){fin=true;done(score)}else setLv()};
+  const step=(o,d)=>{if(o.park)return;const[dx,dy]=DIR[d],x=o.p.x+dx,y=o.p.y+dy;
+    if(x<0||y<0||x>=C||y>=R||o.rows[y][x]==='#'){o.el.style.setProperty('--bx',dx*7+'px');o.el.style.setProperty('--by',dy*7+'px');o.el.classList.remove('bump');void o.el.offsetWidth;o.el.classList.add('bump');return}
+    o.p={x,y};place(o);if(x===o.g.x&&y===o.g.y){o.park=true;o.el.classList.add('done');tone(880,.1,'triangle')}};
+  const move=d=>{if(state!=='play')return;step(a,d);step(b,MIR[d]);moves++;tone(420+rand(80),.04,'triangle');
+    if(a.park&&b.park){state='pause';const opt=LV[li][2],pts=200+Math.max(0,100-15*(moves-opt))+Math.round(5*tLeft/1000);score+=pts;sWin();
+      a.el.innerHTML=avatar(AV(),'feliz');lt.textContent=`Os dois chegaram! +${pts} pts em ${moves} movimentos.`;pop(A,W/2-30,H/2,'+'+pts,'#ffc93c');after(1500,next)}
+    else if(a.park!==b.park&&!hinted){hinted=true;lt.textContent=(a.park?'Chegaste!':'O cobot chegou!')+' Fica parado. Agora só se mexe o outro.'}};
+  A.querySelector('.pad4').addEventListener('pointerdown',e=>{const bt=e.target.closest('[data-d]');if(bt)move(bt.dataset.d)});
+  A.querySelector('#rs').onclick=()=>{if(state!=='play')return;setup();tone(300,.1);lt.textContent='De volta ao início. O relógio continua!'};
+  A.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;sw={x:e.clientX,y:e.clientY}});
+  A.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;move(Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U'))});
+  const kd=e=>{const m={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D'}[e.key];if(m){e.preventDefault();move(m)}};
+  window.addEventListener('keydown',kd);addStop(()=>window.removeEventListener('keydown',kd));
+  setLv();
+  loop(dt=>{if(fin)return false;
+    if(state==='play'){tLeft-=dt;if(tLeft<=0){state='pause';sBad();hurt(A);lt.textContent='Tempo esgotado! Vamos ao próximo.';after(1300,next)}}
+    hud(score,`Nível ${li+1}/${LV.length} · ${Math.max(0,Math.ceil(tLeft/1000))}s · ${moves} mov.`)});
+}
+
+/* ---------- Missão 2: Gémeo Digital ---------- */
+function scene(F){
+  const f=k=>F.has(k),rb=f('braco')?'322,146 300,128 292,158':'322,146 322,110 294,116';
+  return `<svg viewBox="0 0 360 200" aria-hidden="true">
+<rect width="360" height="200" fill="#dfe7ea"/><rect y="160" width="360" height="40" fill="#8a9aa2"/><path d="M0 160H360" stroke="#6f7f86" stroke-width="2"/>
+<line x1="200" y1="0" x2="200" y2="8" stroke="#555" stroke-width="2"/><path d="M188 8h24l-4 9h-16z" fill="#555"/>${f('lampada')?'<circle cx="200" cy="19" r="4" fill="#777"/>':'<path d="M190 17L176 62H224L210 17Z" fill="#fff3a0" opacity=".6"/><circle cx="200" cy="19" r="5" fill="#fff3a0"/>'}
+<circle cx="330" cy="34" r="19" fill="#b8c4c8" stroke="#8a9aa2" stroke-width="2"/>${[0,120,240].filter(r=>!(f('vent')&&r===240)).map(r=>`<ellipse cx="330" cy="24" rx="5" ry="10" fill="#5f6f75" transform="rotate(${r} 330 34)"/>`).join('')}<circle cx="330" cy="34" r="4" fill="#333"/>
+<rect x="48" y="34" width="14" height="28" fill="#6b7b80"/>${f('fumo')?'<g fill="#5b6066" opacity=".9"><circle cx="55" cy="26" r="8"/><circle cx="65" cy="15" r="9"/><circle cx="49" cy="11" r="7"/></g>':''}
+<rect x="20" y="60" width="110" height="100" rx="6" fill="#9fb0b5"/><rect x="20" y="148" width="110" height="12" fill="#ffc93c"/>
+<rect x="32" y="74" width="56" height="32" rx="3" fill="#10282b"/>
+<path d="${f('grafico')?'M36 97L46 95L53 96L59 78L64 103L70 94L84 96':'M36 96Q46 88 56 94T84 92'}" stroke="${f('grafico')?'#ff3b3b':'#6fdc8c'}" stroke-width="2.5" fill="none"/>
+<circle cx="110" cy="74" r="7" fill="${f('luz')?'#ff3b3b':'#6fdc8c'}" stroke="#333" stroke-width="2"/>
+<rect x="30" y="114" width="50" height="20" rx="3" fill="#10282b"/><text x="55" y="129" font-size="13" font-weight="800" text-anchor="middle" fill="${f('temp')?'#ff6b6b':'#3fd9ff'}" font-family="Rubik,sans-serif">${f('temp')?'112°C':'68°C'}</text>
+<circle cx="108" cy="124" r="15" fill="#fff" stroke="#333" stroke-width="2"/><path d="M96 131A13 13 0 0 1 110 111" stroke="#6fdc8c" stroke-width="3" fill="none"/><path d="M110 111A13 13 0 0 1 120 131" stroke="#ff3b3b" stroke-width="3" fill="none"/>
+<line x1="108" y1="124" x2="${f('gauge')?119:100}" y2="${f('gauge')?130:113}" stroke="#222" stroke-width="2.5" stroke-linecap="round"/><circle cx="108" cy="124" r="2.5" fill="#222"/>
+${f('oleo')?'<ellipse cx="80" cy="172" rx="30" ry="6" fill="#1c1c1c" opacity=".85"/><ellipse cx="72" cy="170" rx="9" ry="2" fill="#7a6cd6" opacity=".7"/>':''}
+<rect x="262" y="104" width="22" height="32" rx="6" fill="#ff6a2b"/><rect x="264" y="134" width="8" height="26" fill="#2d3b55"/><rect x="274" y="134" width="8" height="26" fill="#2d3b55"/><circle cx="273" cy="96" r="9" fill="#f1b98c"/>
+${f('capacete')?'<path d="M264 94A9 9 0 0 1 282 94Z" fill="#2a1c14"/>':'<path d="M262 95A11 11 0 0 1 284 95Z" fill="#ffc93c"/><rect x="260" y="93" width="26" height="4" rx="2" fill="#e9a91a"/>'}
+<rect x="140" y="132" width="112" height="10" rx="5" fill="#3b4a52"/><rect x="148" y="142" width="6" height="18" fill="#3b4a52"/><rect x="238" y="142" width="6" height="18" fill="#3b4a52"/>
+<rect x="148" y="112" width="24" height="20" fill="#c98b5e" stroke="#8d5a3b" stroke-width="2"/>${f('caixa')?'<rect x="182" y="166" width="24" height="20" fill="#c98b5e" stroke="#8d5a3b" stroke-width="2" transform="rotate(28 194 176)"/>':'<rect x="184" y="112" width="24" height="20" fill="#c98b5e" stroke="#8d5a3b" stroke-width="2"/>'}<rect x="220" y="112" width="24" height="20" fill="#c98b5e" stroke="#8d5a3b" stroke-width="2"/>
+<rect x="308" y="146" width="28" height="14" rx="3" fill="#9fb0b5"/><polyline points="${rb}" stroke="#e9eef0" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${rb.split(' ')[1].split(',')[0]}" cy="${rb.split(' ')[1].split(',')[1]}" r="5" fill="#ff6a2b"/><circle cx="322" cy="146" r="5" fill="#ff6a2b"/>
+</svg>`;
+}
+function gGemeo(A,done){
+  const FL=[['lampada',200,34,'Iluminação avariada'],['vent',330,34,'Ventilação partida'],['fumo',57,18,'Fumo no motor'],['grafico',60,90,'Vibração anormal'],['luz',110,74,'Luz de alarme'],['temp',55,124,'Sobreaquecimento'],['gauge',108,124,'Pressão demasiado alta'],['oleo',78,171,'Fuga de óleo'],['caixa',194,160,'Caixa caída'],['capacete',273,94,'Operador sem capacete'],['braco',302,138,'Cobot desalinhado']];
+  const RN=[3,4,4],T=18000;
+  A.innerHTML=`<div class="gm"><div class="cap c1"><span>Gémeo digital</span><span>como devia estar</span></div><div class="pan twin" id="gt"></div><div class="cap c2"><span>Fábrica real</span><span>toca nas diferenças</span></div><div class="pan real" id="gr"></div><div class="gfb" id="gf"></div></div>`;
+  const gt=A.querySelector('#gt'),gr=A.querySelector('#gr'),gf=A.querySelector('#gf');
+  let r=0,F,found,tLeft,score=0,state='pause',fin=false;
+  const mark=(id,col)=>{const q=FL.find(x=>x[0]===id);[gt,gr].forEach(p=>p.querySelector('svg').insertAdjacentHTML('beforeend',`<circle cx="${q[1]}" cy="${q[2]}" r="21" fill="none" stroke="${col}" stroke-width="4"/>`))};
+  const round=()=>{F=new Set(FL.slice().sort(()=>Math.random()-.5).slice(0,RN[r]).map(x=>x[0]));found=new Set();tLeft=T;
+    gt.innerHTML=scene(new Set());gr.innerHTML=scene(F);gf.textContent=`Ronda ${r+1}: encontra ${F.size} problemas!`;state='play'};
+  const next=()=>{r++;if(r>=RN.length){fin=true;done(score)}else round()};
+  gr.addEventListener('pointerdown',e=>{if(state!=='play')return;const sv=gr.querySelector('svg'),rc=sv.getBoundingClientRect(),x=(e.clientX-rc.left)*360/rc.width,y=(e.clientY-rc.top)*200/rc.height;
+    let best=null,bd=30;FL.forEach(q=>{if(!F.has(q[0]))return;const d=Math.hypot(q[1]-x,q[2]-y);if(d<bd){bd=d;best=q}});
+    if(best&&found.has(best[0]))return;
+    if(best){found.add(best[0]);mark(best[0],'#6fdc8c');score+=70;sGood();gf.textContent=`Detetado: ${best[3]}! (${found.size}/${F.size})`;
+      if(found.size===F.size){state='pause';const bonus=Math.round(tLeft/1000)*8;score+=bonus;sWin();gf.textContent=`Fábrica segura! Bónus de rapidez +${bonus}`;after(1500,next)}}
+    else{tLeft-=1500;sBad();hurt(gr);sv.insertAdjacentHTML('beforeend',`<g class="miss"><path d="M${x-9} ${y-9}L${x+9} ${y+9}M${x+9} ${y-9}L${x-9} ${y+9}" stroke="#ff3b3b" stroke-width="4" stroke-linecap="round"/></g>`);
+      setTimeout(()=>sv.querySelector('.miss')?.remove(),500);gf.textContent='Aí está tudo igual. -1,5 s'}});
+  round();
+  loop(dt=>{if(fin)return false;
+    if(state==='play'){tLeft-=dt;if(tLeft<=0){state='pause';sBad();F.forEach(id=>{if(!found.has(id))mark(id,'#ff5d8f')});gf.textContent='Tempo! Os círculos rosa eram os problemas que faltavam.';after(2000,next)}}
+    hud(score,`Ronda ${r+1}/${RN.length} · ${Math.max(0,Math.ceil(tLeft/1000))}s`)});
+}
+
+/* ---------- Missão 3: Olho Humano ---------- */
+function gQual(A,done){
+  A.innerHTML='<div class="belt" id="bt"><div class="lane l1"></div><div class="lane l2"></div><div class="scan"><span>Scanner IA</span></div><div class="exit"></div></div>';
+  const bt=A.querySelector('#bt'),W=bt.clientWidth,H=bt.clientHeight,scanY=H*.17,D=25000;
+  let items=[],score=0,lives=3,t=0,spawn=0;
+  bt.addEventListener('pointerdown',e=>{const el=e.target.closest('.piece');if(!el)return;const it=items.find(i=>i.el===el);if(!it||it.gone)return;
+    it.gone=true;el.classList.add(it.bad?'hit':'oops');setTimeout(()=>el.remove(),320);
+    if(it.bad){const caughtAI=it.tagged&&!it.says,p=caughtAI?150:100;score+=p;sGood();pop(bt,it.x,it.y,caughtAI?'+150 Corrigiste a IA!':'+100','#6fdc8c')}
+    else{score-=60;sBad();hurt(bt);pop(bt,it.x,it.y,'-60 Peça boa!','#ff5d8f')}});
+  loop(dt=>{t+=dt;spawn-=dt;const p=Math.min(1,t/D),sp=(230+230*p)*dt/1000;
+    if(spawn<=0){spawn=680-300*p;const lane=rand(2),bad=Math.random()<.42,wrong=Math.random()<.24,el=document.createElement('div');
+      el.className='piece';el.innerHTML=gear(bad)+'<span class="ptag"></span>';bt.appendChild(el);
+      items.push({el,x:(lane?.74:.26)*W-32,y:-70,bad,says:wrong?!bad:bad,tagged:false})}
+    for(const it of items){if(it.gone)continue;it.y+=sp;
+      if(!it.tagged&&it.y+32>scanY){it.tagged=true;const tg=it.el.querySelector('.ptag');tg.textContent=it.says?'IA: defeito':'IA: OK';tg.className='ptag '+(it.says?'no':'ok')}
+      if(it.y>H-30){it.gone=true;it.el.remove();if(it.bad){lives--;sBad();hurt(bt);pop(bt,it.x,H-80,'Defeito no cliente!','#ff5d8f')}}
+      else it.el.style.transform=`translate(${it.x}px,${it.y}px)`}
+    items=items.filter(i=>!i.gone);
+    hud(score,`${Math.ceil((D-t)/1000)}s · ${hearts(lives)}`);
+    if(lives<=0||t>=D){done(score+(lives>0?lives*60:0));return false}});
+}
+
+/* ---------- Missão 4: Fábrica Verde ---------- */
+function gVerde(A,done){
+  const GOOD=[['Solar',ICN.sol],['Eólica',ICN.vento],['Reciclado',ICN.recicla]],BAD=[['Carvão',ICN.carvao],['Petróleo',ICN.barril],['Gasóleo',ICN.gasoleo]];
+  A.innerHTML=`<div class="sky" id="sk"><div class="co2" id="co">CO₂: baixo</div><div class="ground"></div><div class="pl" id="pl">${avatar(AV())}</div></div>`;
+  const sk=A.querySelector('#sk'),pl=A.querySelector('#pl'),W=sk.clientWidth,H=sk.clientHeight,D=35000;
+  let px=W/2,tx=W/2,items=[],score=0,lives=3,t=0,spawn=0,combo=0,sad=0;
+  const move=e=>{const r=sk.getBoundingClientRect();tx=Math.max(40,Math.min(W-40,e.clientX-r.left))};
+  sk.addEventListener('pointerdown',move);sk.addEventListener('pointermove',move);
+  const setFace=f=>{pl.innerHTML=avatar(AV(),f)};
+  loop(dt=>{t+=dt;spawn-=dt;const p=Math.min(1,t/D);
+    px+=(tx-px)*Math.min(1,dt/70);pl.style.transform=`translateX(${px-40}px)`;
+    if(sad>0){sad-=dt;if(sad<=0)setFace('feliz')}
+    if(spawn<=0){spawn=760-380*p;const g=Math.random()<.58,ty=(g?GOOD:BAD)[rand(3)],el=document.createElement('div');
+      el.className='fall'+(g?'':' bad');el.innerHTML=ty[1]+`<span>${ty[0]}</span>`;sk.appendChild(el);
+      items.push({el,g,x:30+Math.random()*(W-60),y:-70,vy:150+190*p+rand(40)})}
+    for(const it of items){if(it.gone)continue;it.y+=it.vy*dt/1000;
+      if(it.y>H-150&&it.y<H-55&&Math.abs(it.x-px)<46){it.gone=true;it.el.remove();
+        if(it.g){combo++;const pts=40+8*Math.min(combo,8);score+=pts;sGood();pop(sk,it.x-20,H-170,'+'+pts,'#10282b')}
+        else{combo=0;lives--;sBad();hurt(sk);setFace('triste');sad=700;pop(sk,it.x-20,H-170,'Poluição!','#c2185b');
+          sk.style.filter=`saturate(${1-.3*(3-lives)}) brightness(${1-.1*(3-lives)})`;A.querySelector('#co').textContent='CO₂: '+['crítico','alto','médio','baixo'][Math.max(0,lives)]}}
+      else if(it.y>H){it.gone=true;it.el.remove();if(it.g)combo=0}
+      else it.el.style.transform=`translate(${it.x-33}px,${it.y}px)`}
+    items=items.filter(i=>!i.gone);
+    hud(score,`${Math.ceil((D-t)/1000)}s · ${hearts(lives)} · x${combo}`);
+    if(lives<=0||t>=D){done(score+(lives>0?lives*50:0));return false}});
+}
+
+/* ---------- Missão 5: Cadeia em Crise ---------- */
+function gCadeia(A,done){
+  const F={x:180,y:180},RR=128,D=40000,NS='http://www.w3.org/2000/svg';
+  const SUP=[['China','na'],['Alemanha','na'],['Espanha','em'],['Impressão 3D',''],['Marrocos','em'],['Índia','na']].map(([n,pr],i)=>{const a=-Math.PI/2+i*Math.PI/3;
+    return{n,pr,x:F.x+RR*Math.cos(a),y:F.y+RR*Math.sin(a),st:'ok',tm:0,p3d:n==='Impressão 3D',link:false,cri:'',nx:0,since:0}});
+  const CR=['tempestade','greve','ciberataque','fecho do porto','falta de chips','incêndio'];
+  const cap=s=>s[0].toUpperCase()+s.slice(1);
+  A.innerHTML=`<div class="cad"><div class="alert" id="al">Toca num fornecedor para o ligar à fábrica.</div>
+<div class="mapw"><svg viewBox="0 0 360 360" preserveAspectRatio="xMidYMid meet"><g id="lk"></g><g id="pk"></g>
+<g transform="translate(${F.x-40},${F.y-34})"><rect y="20" width="80" height="48" rx="6" fill="#e9eef0"/><path d="M0 24L0 9L20 20L20 6L40 20L40 6L60 20L60 6L80 20L80 24Z" fill="#c9d3d6"/><rect x="33" y="42" width="14" height="26" fill="#10282b"/><rect x="9" y="33" width="16" height="12" rx="2" fill="#3fd9ff"/><rect x="55" y="33" width="16" height="12" rx="2" fill="#3fd9ff"/></g>
+<text x="${F.x}" y="${F.y+52}" class="fl" id="ft"></text>
+${SUP.map((s,i)=>`<g class="nd" data-s="${i}"><circle id="n${i}" cx="${s.x}" cy="${s.y}" r="31" stroke-width="4"/><text x="${s.x}" y="${s.y+8}" class="ni" id="i${i}"></text><text x="${s.x}" y="${s.y<F.y-10?s.y-40:s.y+50}" class="nn">${s.n}</text></g>`).join('')}
+</svg></div>
+<div class="leg"><span><i style="background:#6fdc8c"></i>A funcionar</span><span><i style="background:#ffc93c"></i>Crise a caminho</span><span><i style="background:#ff3b3b"></i>Em crise</span></div></div>`;
+  const al=A.querySelector('#al'),ft=A.querySelector('#ft'),LK=A.querySelector('#lk'),PK=A.querySelector('#pk'),mw=A.querySelector('.mapw');
+  let t=0,score=0,cr=2600,pk=[],sir=0,first=true;
+  const alertMsg=m=>{al.textContent=m;al.classList.remove('go');void al.offsetWidth;al.classList.add('go')};
+  const paint=()=>{SUP.forEach((s,i)=>{const c=A.querySelector('#n'+i);
+      c.setAttribute('fill',s.st==='cri'?'#ff3b3b':s.st==='warn'?'#ffc93c':s.p3d?'#3fd9ff':'#6fdc8c');
+      c.setAttribute('stroke',s.link?'#f6f2ea':'#10282b');c.classList.toggle('warn',s.st==='warn');
+      A.querySelector('#i'+i).textContent=s.st==='cri'?'✕':s.st==='warn'?'!':s.link?'✓':''});
+    LK.innerHTML=SUP.filter(s=>s.link).map(s=>`<line class="lkl" x1="${s.x}" y1="${s.y}" x2="${F.x}" y2="${F.y}" stroke="${s.st==='warn'?'#ffc93c':s.p3d?'#3fd9ff':'#6fdc8c'}"/>`).join('');
+    const n=SUP.filter(s=>s.link).length;ft.textContent=n?`A produzir ×${n}`:'FÁBRICA PARADA';ft.classList.toggle('stop',!n)};
+  const connect=s=>{const links=SUP.filter(x=>x.link);
+    if(links.length>=2){const rm=links.find(x=>x.st==='warn')||links.sort((a,b)=>a.since-b.since)[0];rm.link=false;
+      if(rm.st==='warn'){score+=50;sGood();alertMsg(`Antecipaste a crise ${rm.pr} ${rm.n}! +50`);pop(mw,rm.x*mw.clientWidth/360-40,20,'+50','#ffc93c')}}
+    s.link=true;s.since=t;s.nx=0;tone(720,.08,'triangle');paint()};
+  A.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-s]');if(!g)return;const s=SUP[+g.dataset.s];if(s.link)return;
+    if(s.st==='cri'){sBad();alertMsg(`${s.n} está em crise. Escolhe outro fornecedor!`);return}
+    connect(s);if(s.st==='warn')alertMsg(`Cuidado: ${s.n} vai entrar em crise!`)});
+  connect(SUP[0]);
+  loop(dt=>{t+=dt;let ch=false;
+    SUP.forEach((s,i)=>{
+      if(s.st!=='ok'){s.tm-=dt;if(s.tm<=0){ch=true;
+        if(s.st==='warn'){s.st='cri';s.tm=6000;
+          if(s.link){s.link=false;sBad();hurt(A);alertMsg(`${cap(s.cri)} ${s.pr} ${s.n}! Ligação perdida.`)}else{tone(260,.12,'square',.05);alertMsg(`${cap(s.cri)} ${s.pr} ${s.n}. Ainda bem que não dependias dela!`)}}
+        else s.st='ok'}}
+      if(s.link){s.nx-=dt;if(s.nx<=0){s.nx=s.p3d?950:520;const c=document.createElementNS(NS,'circle');c.setAttribute('r','5');c.setAttribute('fill',s.p3d?'#3fd9ff':'#f6f2ea');PK.appendChild(c);pk.push({s,p:0,el:c})}}});
+    for(const k of pk){k.p+=dt/650;if(k.p>=1||!k.s.link){k.dead=true;k.el.remove();continue}k.el.setAttribute('cx',k.s.x+(F.x-k.s.x)*k.p);k.el.setAttribute('cy',k.s.y+(F.y-k.s.y)*k.p)}
+    pk=pk.filter(k=>!k.dead);
+    cr-=dt;if(cr<=0){cr=Math.max(2200,4000-t/16);const cand=SUP.filter(s=>!s.p3d&&s.st==='ok'),lk=cand.filter(s=>s.link);
+      const pool=first?lk:(lk.length&&Math.random()<.7?lk:cand);first=false;
+      if(pool.length){const s=pool[rand(pool.length)];s.st='warn';s.tm=2600;s.cri=CR[rand(CR.length)];ch=true;
+        alertMsg(s.link?`Aviso: risco de ${s.cri} ${s.pr} ${s.n}! Troca de fornecedor já!`:`Aviso: risco de ${s.cri} ${s.pr} ${s.n}.`);tone(520,.1,'square',.05)}}
+    if(ch)paint();
+    const links=SUP.filter(s=>s.link);score+=links.reduce((a,s)=>a+(s.p3d?6:10),0)*dt/1000;
+    if(!links.length){sir-=dt;if(sir<=0){sir=1000;tone(240,.18,'square',.05)}}
+    hud(score,`${Math.max(0,Math.ceil((D-t)/1000))}s · ${links.length} ligaç${links.length===1?'ão':'ões'}`);
+    if(t>=D){done(score);return false}});
+}
+
+/* ---------- Certificado ---------- */
+function renderFinal(){
+  const T=total();
+  $('#f-av').innerHTML=avatar(AV(),'feliz');$('#f-name').textContent=S.nome;$('#f-pts').textContent=T;
+  $('#f-title').textContent=T>=3900?'Arquiteto da Indústria 5.0':T>=2800?'Engenheiro Humano-Cêntrico':T>=1500?'Operador Colaborativo':'Aprendiz 5.0';
+  $('#f-list').innerHTML=MIS.map((m,i)=>`<li><span>${m.t}</span><b>${S.best[i]??0}</b></li>`).join('');
+}
+
+/* ---------- Arranque ---------- */
+if(S.entrou&&S.nome&&S.gen){renderMap();show('s-map')}else if(S.entrou){renderGen();show('s-av')}
+}
+</script>
+</body>
+</html>
